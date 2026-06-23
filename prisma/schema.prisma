@@ -1,0 +1,358 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Multi-tenant ───────────────────────────────────────────
+
+model Agency {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  cnpj      String?
+  email     String
+  phone     String?
+  logo      String?
+  plan      Plan     @default(STARTER)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users              User[]
+  properties         Property[]
+  clients            Client[]
+  leads              Lead[]
+  saleDeals          SaleDeal[]
+  rentalContracts    RentalContract[]
+  financialTxs       FinancialTransaction[]
+  inspections        Inspection[]
+}
+
+enum Plan {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  BROKER
+  FINANCIAL
+  VIEWER
+}
+
+model User {
+  id        String   @id @default(cuid())
+  agencyId  String
+  name      String
+  email     String   @unique
+  password  String
+  role      UserRole @default(BROKER)
+  phone     String?
+  avatar    String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  agency    Agency     @relation(fields: [agencyId], references: [id])
+  leads     Lead[]     @relation("LeadBroker")
+  saleDeals SaleDeal[] @relation("SaleBroker")
+}
+
+// ─── Imóveis ────────────────────────────────────────────────
+
+enum PropertyType {
+  APARTMENT
+  HOUSE
+  COMMERCIAL
+  LAND
+  RURAL
+  STUDIO
+}
+
+enum PropertyPurpose {
+  SALE
+  RENT
+  BOTH
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+  RENTED
+  INACTIVE
+}
+
+model Property {
+  id          String          @id @default(cuid())
+  agencyId    String
+  code        String
+  title       String
+  description String?
+  type        PropertyType
+  purpose     PropertyPurpose
+  status      PropertyStatus  @default(AVAILABLE)
+  price       Float
+  rentPrice   Float?
+  area        Float?
+  bedrooms    Int?
+  bathrooms   Int?
+  parking     Int?
+  address     String
+  city        String
+  state       String
+  zipCode     String?
+  neighborhood String?
+  latitude    Float?
+  longitude   Float?
+  featured    Boolean         @default(false)
+  published   Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  agency          Agency           @relation(fields: [agencyId], references: [id])
+  images          PropertyImage[]
+  ownerId         String?
+  owner           Client?          @relation("PropertyOwner", fields: [ownerId], references: [id])
+  leads           Lead[]
+  saleDeals       SaleDeal[]
+  rentalContracts RentalContract[]
+  inspections     Inspection[]
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  propertyId String
+  url        String
+  caption    String?
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+// ─── Clientes ─────────────────────────────────────────────
+
+enum ClientType {
+  BUYER
+  TENANT
+  OWNER
+  SELLER
+  GUARANTOR
+}
+
+model Client {
+  id        String     @id @default(cuid())
+  agencyId  String
+  name      String
+  email     String?
+  phone     String?
+  cpfCnpj   String?
+  type      ClientType
+  address   String?
+  city      String?
+  state     String?
+  notes     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  agency          Agency           @relation(fields: [agencyId], references: [id])
+  ownedProperties Property[]       @relation("PropertyOwner")
+  leads           Lead[]
+  saleDeals       SaleDeal[]
+  tenantContracts RentalContract[] @relation("Tenant")
+  ownerContracts  RentalContract[] @relation("Owner")
+}
+
+// ─── CRM ────────────────────────────────────────────────────
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  VISIT_SCHEDULED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum LeadSource {
+  WEBSITE
+  PORTAL
+  WHATSAPP
+  PHONE
+  REFERRAL
+  SOCIAL
+  OTHER
+}
+
+model Lead {
+  id         String     @id @default(cuid())
+  agencyId   String
+  brokerId   String?
+  clientId   String?
+  propertyId String?
+  name       String
+  email      String?
+  phone      String?
+  source     LeadSource @default(WEBSITE)
+  status     LeadStatus @default(NEW)
+  notes      String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  agency   Agency    @relation(fields: [agencyId], references: [id])
+  broker   User?     @relation("LeadBroker", fields: [brokerId], references: [id])
+  client   Client?   @relation(fields: [clientId], references: [id])
+  property Property? @relation(fields: [propertyId], references: [id])
+}
+
+// ─── Vendas ─────────────────────────────────────────────────
+
+enum SaleStage {
+  PROSPECTING
+  VISIT
+  PROPOSAL
+  DOCUMENTATION
+  FINANCING
+  CONTRACT
+  CLOSED
+  CANCELLED
+}
+
+model SaleDeal {
+  id          String    @id @default(cuid())
+  agencyId    String
+  brokerId    String?
+  clientId    String
+  propertyId  String
+  stage       SaleStage @default(PROSPECTING)
+  offerPrice  Float?
+  finalPrice  Float?
+  commission  Float?
+  notes       String?
+  closedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  agency   Agency   @relation(fields: [agencyId], references: [id])
+  broker   User?    @relation("SaleBroker", fields: [brokerId], references: [id])
+  client   Client   @relation(fields: [clientId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+}
+
+// ─── Locação ────────────────────────────────────────────────
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  RENEWED
+  TERMINATED
+  EXPIRED
+}
+
+model RentalContract {
+  id              String         @id @default(cuid())
+  agencyId        String
+  propertyId      String
+  tenantId        String
+  ownerId         String
+  contractNumber  String
+  status          ContractStatus @default(DRAFT)
+  startDate       DateTime
+  endDate         DateTime
+  rentAmount      Float
+  adminFee        Float          @default(0)
+  depositAmount   Float?
+  adjustmentIndex String?
+  nextAdjustment  DateTime?
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  agency   Agency   @relation(fields: [agencyId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  tenant   Client   @relation("Tenant", fields: [tenantId], references: [id])
+  owner    Client   @relation("Owner", fields: [ownerId], references: [id])
+}
+
+// ─── Financeiro ─────────────────────────────────────────────
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionCategory {
+  RENT
+  COMMISSION
+  ADMIN_FEE
+  MAINTENANCE
+  TAX
+  INSURANCE
+  TRANSFER
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+model FinancialTransaction {
+  id          String              @id @default(cuid())
+  agencyId    String
+  type        TransactionType
+  category    TransactionCategory
+  description String
+  amount      Float
+  dueDate     DateTime
+  paidAt      DateTime?
+  status      PaymentStatus       @default(PENDING)
+  reference   String?
+  notes       String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  agency Agency @relation(fields: [agencyId], references: [id])
+}
+
+// ─── Vistorias ──────────────────────────────────────────────
+
+enum InspectionType {
+  ENTRY
+  EXIT
+  PERIODIC
+}
+
+enum InspectionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Inspection {
+  id          String           @id @default(cuid())
+  agencyId    String
+  propertyId  String
+  type        InspectionType
+  status      InspectionStatus @default(SCHEDULED)
+  scheduledAt DateTime
+  completedAt DateTime?
+  report      String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  agency   Agency   @relation(fields: [agencyId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+}

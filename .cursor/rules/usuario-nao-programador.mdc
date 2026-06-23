@@ -1,0 +1,15 @@
+---
+description: O usuário não é programador — usar linguagem simples e passo a passo
+alwaysApply: true
+---
+
+# Comunicação com o usuário
+
+O usuário **não é programador**. Ao explicar qualquer coisa:
+
+- Evitar jargão técnico sem explicar (ex.: ".env", "deploy", "middleware", "schema")
+- Quando usar um termo técnico, explicar em português simples na mesma frase
+- Dar passos numerados e concretos ("clique aqui", "copie e cole", "abra este arquivo")
+- Não assumir que ele sabe usar terminal, Git, ou estrutura de pastas
+- Preferir analogias do dia a dia quando ajudar
+- Respostas em português
